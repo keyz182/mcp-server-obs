@@ -122,18 +122,20 @@ public class ObsClient : IDisposable
 
     private WindowCaptureBackend ResolveLinuxBackend()
     {
-        // OBS registers xcomposite_input only when it runs on X11, and the PipeWire
-        // window source only when the screencast portal is available. X11 wins when both exist.
+        // OBS registers xcomposite_input only when it runs on X11, and PipeWire sources only when the
+        // screencast portal is available. X11 wins when both exist. Among the PipeWire kinds, prefer the
+        // window-specific source; OBS 33 on Wayland offers only the screen capture source, whose portal
+        // dialog also lets the user pick a window.
         var kinds = _obs.GetInputKindList(true);
         if (kinds.Contains(WindowCaptureBackend.LinuxX11.InputKind!))
         {
             return WindowCaptureBackend.LinuxX11;
         }
-        if (kinds.Contains(WindowCaptureBackend.LinuxWayland.InputKind!))
-        {
-            return WindowCaptureBackend.LinuxWayland;
-        }
-        return WindowCaptureBackend.Unsupported(WindowCaptureBackend.NoLinuxBackendNotice);
+
+        var pipeWireKind = WindowCaptureBackend.PipeWireInputKinds.FirstOrDefault(kinds.Contains);
+        return pipeWireKind is null
+            ? WindowCaptureBackend.Unsupported(WindowCaptureBackend.NoLinuxBackendNotice(kinds))
+            : WindowCaptureBackend.LinuxWayland(pipeWireKind);
     }
 
     private string RequireWindowProperty()

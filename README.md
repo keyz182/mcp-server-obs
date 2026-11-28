@@ -19,12 +19,12 @@ The server talks to OBS through the OBS WebSocket API, which works on every OS t
 |-------------|----------------|--------------------------------|
 | Windows | Window Capture (`window_capture`) | Supported |
 | Linux, X11 | Window Capture (Xcomposite) (`xcomposite_input`) | Supported |
-| Linux, Wayland | Screen Capture (PipeWire) (`pipewire-window-capture-source`) | Not available. Choose the window in the desktop's screen-sharing dialog on the computer that runs OBS. |
+| Linux, Wayland | Screen Capture (PipeWire) (`pipewire-screen-capture-source`), or `pipewire-window-capture-source` when OBS offers it | Not available. Choose the window in the desktop's screen-sharing dialog on the computer that runs OBS. |
 | macOS | Not supported | Not supported. Add the capture source in OBS manually. |
 
 Linux notes:
 
-- Wayland does not let applications list other windows. `AddWindowCapture` creates the PipeWire source, and the desktop portal asks you to pick a window. If no dialog appears, open the source's properties in OBS and select the window there. Check the window before you start recording.
+- Wayland does not let applications list other windows. `AddWindowCapture` creates a PipeWire source, and the desktop portal asks you to pick what to capture. Some OBS builds, for example OBS 33.0.1 on KDE Plasma, offer only Screen Capture (PipeWire) (`pipewire-screen-capture-source`); its dialog lets you pick a window or a whole screen. The server uses `pipewire-window-capture-source` instead when OBS offers it. If no dialog appears, open the source's properties in OBS and make the selection there. Check the window before you start recording.
 - If OBS runs as an X11 application inside a Wayland session (for example with `QT_QPA_PLATFORM=xcb`), OBS offers the Xcomposite source. `ListWindows` then shows only X11 (XWayland) windows, not native Wayland windows.
 - PipeWire capture needs PipeWire and `xdg-desktop-portal` with a backend for your desktop.
 - The server detects the OS that OBS reports, not the OS of the MCP client. This matters when `OBS_HOST` points to another computer.

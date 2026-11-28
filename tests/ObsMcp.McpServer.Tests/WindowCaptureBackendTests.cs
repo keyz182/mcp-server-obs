@@ -101,11 +101,19 @@ public class WindowCaptureBackendTests
         obs.Verify(o => o.SetInputSettings(Source, It.IsAny<JObject>(), true), Times.Once);
     }
 
+    // Input kinds reported by OBS 33.0.1 on CachyOS with KDE Plasma (Wayland).
+    private static readonly string[] Obs33WaylandKinds =
+    [
+        "image_source", "color_source", "slideshow", "alsa_input_capture", "jack_output_capture",
+        "pipewire-camera-source", "pipewire-screen-capture-source", "pulse_input_capture",
+        "pulse_output_capture", "v4l2_input", "browser_source", "ffmpeg_source", "text_ft2_source"
+    ];
+
     [Fact]
-    public void LinuxWayland_CreatesPipeWireSourceAndRejectsWindowSelection()
+    public void LinuxWayland_Obs33ScreenCaptureKind_SelectsPipeWireScreenCapture()
     {
-        var obs = CreateMock("arch", "pipewire-screen-capture-source", "pipewire-window-capture-source");
-        obs.Setup(o => o.CreateInput(Scene, Source, "pipewire-window-capture-source", It.IsAny<JObject>(), true)).Returns(5);
+        var obs = CreateMock("cachyos", Obs33WaylandKinds);
+        obs.Setup(o => o.CreateInput(Scene, Source, "pipewire-screen-capture-source", It.IsAny<JObject>(), true)).Returns(5);
         using var client = new ObsClient(obs.Object);
 
         Assert.Equal(5, client.AddWindowCapture(Source, Scene));
@@ -113,23 +121,52 @@ public class WindowCaptureBackendTests
         var listError = Assert.Throws<NotSupportedException>(() => client.ListWindows(Source));
         var setError = Assert.Throws<NotSupportedException>(() => client.SetWindowCapture(Source, "anything"));
 
-        Assert.Same(WindowCaptureBackend.LinuxWayland, backend);
+        Assert.Equal(WindowCaptureBackend.LinuxWayland("pipewire-screen-capture-source"), backend);
         Assert.True(backend.CanCreateSource);
         Assert.False(backend.SupportsWindowSelection);
+        Assert.Contains("'pipewire-screen-capture-source'", listError.Message);
+        Assert.Contains("window (or a whole screen)", listError.Message);
         Assert.Contains("screen-sharing dialog", listError.Message);
+        Assert.DoesNotContain("install", listError.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(listError.Message, setError.Message);
         obs.Verify(o => o.SendRequest(It.IsAny<string>(), It.IsAny<JObject>()), Times.Never);
     }
 
     [Fact]
-    public void LinuxWithoutCaptureKinds_IsUnsupported()
+    public void LinuxWayland_PrefersWindowKindWhenBothPipeWireKindsExist()
     {
-        var obs = CreateMock("fedora", "browser_source", "ffmpeg_source");
+        var obs = CreateMock("arch", "pipewire-screen-capture-source", "pipewire-window-capture-source");
+        obs.Setup(o => o.CreateInput(Scene, Source, "pipewire-window-capture-source", It.IsAny<JObject>(), true)).Returns(6);
+        using var client = new ObsClient(obs.Object);
+
+        Assert.Equal(6, client.AddWindowCapture(Source, Scene));
+
+        var backend = client.GetWindowCaptureBackend();
+        Assert.Equal("pipewire-window-capture-source", backend.InputKind);
+        Assert.DoesNotContain("whole screen", backend.Notice);
+    }
+
+    [Fact]
+    public void LinuxX11_WinsOverPipeWire()
+    {
+        var obs = CreateMock("ubuntu", "pipewire-screen-capture-source", "xcomposite_input");
+        using var client = new ObsClient(obs.Object);
+
+        Assert.Same(WindowCaptureBackend.LinuxX11, client.GetWindowCaptureBackend());
+    }
+
+    [Fact]
+    public void LinuxWithoutCaptureKinds_IsUnsupportedAndNamesReportedKinds()
+    {
+        var obs = CreateMock("fedora", "pipewire-camera-source", "browser_source", "ffmpeg_source");
         using var client = new ObsClient(obs.Object);
 
         var error = Assert.Throws<InvalidOperationException>(() => client.AddWindowCapture(Source, Scene));
 
-        Assert.Equal(WindowCaptureBackend.NoLinuxBackendNotice, error.Message);
+        Assert.Equal(
+            WindowCaptureBackend.NoLinuxBackendNotice(["pipewire-camera-source", "browser_source", "ffmpeg_source"]),
+            error.Message);
+        Assert.Contains("Input kinds reported by OBS: pipewire-camera-source, browser_source, ffmpeg_source.", error.Message);
         obs.Verify(o => o.CreateInput(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>(), It.IsAny<JObject>(), It.IsAny<bool>()), Times.Never);
     }
 

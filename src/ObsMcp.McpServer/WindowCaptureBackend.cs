@@ -45,21 +45,18 @@ public static class ObsPlatformParser
 /// <param name="Notice">Explanation shown to the user when window listing or selection is not available.</param>
 public sealed record WindowCaptureBackend(string Name, string? InputKind, string? WindowPropertyName, string? Notice)
 {
-    public const string WaylandNotice =
-        "OBS is running on Linux with Wayland. Wayland does not let OBS list windows, so ListWindows and " +
-        "SetWindowCapture are not available. The window is chosen in the desktop's screen-sharing dialog " +
-        "(xdg-desktop-portal) on the computer that runs OBS. Ask the user to pick the window there. If no dialog " +
-        "appears, the user can open the source's properties in OBS and select the window. Confirm with the user " +
-        "that a window is selected before you start recording.";
+    /// <summary>PipeWire source that captures a single window. Not offered by every OBS build.</summary>
+    public const string PipeWireWindowKind = "pipewire-window-capture-source";
+
+    /// <summary>"Screen Capture (PipeWire)" source. The portal dialog offers both screens and windows.</summary>
+    public const string PipeWireScreenKind = "pipewire-screen-capture-source";
+
+    /// <summary>PipeWire input kinds this server can create, most specific first.</summary>
+    public static readonly IReadOnlyList<string> PipeWireInputKinds = [PipeWireWindowKind, PipeWireScreenKind];
 
     public const string MacOSNotice =
         "Window capture is not supported on macOS by this server. OBS on macOS uses a different capture source " +
         "that this server does not configure. Add the capture source in OBS manually.";
-
-    public const string NoLinuxBackendNotice =
-        "OBS on this Linux system has no supported window capture source: neither 'xcomposite_input' (X11) nor " +
-        "'pipewire-window-capture-source' (PipeWire) is available. On Wayland, make sure PipeWire and " +
-        "xdg-desktop-portal are installed and running, then restart OBS.";
 
     public const string UnknownPlatformNotice =
         "OBS did not report which operating system it runs on, so window capture cannot be configured.";
@@ -70,9 +67,34 @@ public sealed record WindowCaptureBackend(string Name, string? InputKind, string
     /// <summary>Linux on X11: XComposite window capture source.</summary>
     public static readonly WindowCaptureBackend LinuxX11 = new("Linux (X11)", "xcomposite_input", "capture_window", null);
 
-    /// <summary>Linux on Wayland: PipeWire window capture; the window is selected in the portal dialog.</summary>
-    public static readonly WindowCaptureBackend LinuxWayland =
-        new("Linux (Wayland/PipeWire)", "pipewire-window-capture-source", null, WaylandNotice);
+    /// <summary>
+    /// Linux on Wayland: a PipeWire capture source. The window is selected in the desktop portal dialog.
+    /// </summary>
+    /// <param name="inputKind">The PipeWire input kind that OBS reported.</param>
+    public static WindowCaptureBackend LinuxWayland(string inputKind) =>
+        new("Linux (Wayland/PipeWire)", inputKind, null, WaylandNotice(inputKind));
+
+    public static string WaylandNotice(string inputKind)
+    {
+        var choice = inputKind == PipeWireScreenKind ? "window (or a whole screen)" : "window";
+        return
+            $"OBS is running on Linux with Wayland and uses the PipeWire capture source '{inputKind}'. Wayland " +
+            "does not let OBS list windows, so ListWindows and SetWindowCapture are not available. The user picks " +
+            $"the {choice} in the desktop's screen-sharing dialog (xdg-desktop-portal) on the computer that runs " +
+            "OBS. Ask the user to pick it there. If no dialog appears, the user can open the source's properties " +
+            "in OBS and make the selection there. Confirm with the user that the right window is selected before " +
+            "you start recording.";
+    }
+
+    public static string NoLinuxBackendNotice(IReadOnlyCollection<string> reportedKinds)
+    {
+        var reported = reportedKinds.Count == 0 ? "(none)" : string.Join(", ", reportedKinds);
+        return
+            "OBS on this Linux system reports no supported capture source: none of 'xcomposite_input' (X11), " +
+            $"'{PipeWireWindowKind}' or '{PipeWireScreenKind}' (PipeWire) is available. Input kinds reported by " +
+            $"OBS: {reported}. On Wayland, PipeWire capture needs PipeWire and xdg-desktop-portal with a backend " +
+            "for your desktop; OBS detects them when it starts.";
+    }
 
     /// <summary>True when this server can create a window capture source.</summary>
     public bool CanCreateSource => InputKind is not null;

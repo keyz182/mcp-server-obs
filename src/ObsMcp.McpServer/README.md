@@ -205,10 +205,10 @@ The server asks OBS which OS it runs on and picks the capture source to match:
 |-------------|----------------|---------------|
 | Windows | `window_capture` (window values look like the example above) | Supported |
 | Linux, X11 | `xcomposite_input` (selected through the `capture_window` property) | Supported |
-| Linux, Wayland | `pipewire-window-capture-source` | Not available. The user picks the window in the desktop's screen-sharing dialog on the computer that runs OBS. `ListWindows` returns this instruction, and `SetWindowCapture` returns an error. |
+| Linux, Wayland | `pipewire-window-capture-source` if offered, otherwise `pipewire-screen-capture-source` (the only PipeWire capture source that OBS 33.0.1 on KDE Plasma offers) | Not available. The user picks the window in the desktop's screen-sharing dialog on the computer that runs OBS. `ListWindows` returns this instruction, and `SetWindowCapture` returns an error. |
 | macOS | None | `AddWindowCapture` returns an error. |
 
-On Linux, the server picks X11 when OBS offers `xcomposite_input`, and PipeWire otherwise. If OBS runs as an X11 application inside a Wayland session, only XWayland windows appear in the list.
+On Linux, the server picks X11 when OBS offers `xcomposite_input`, and otherwise the first PipeWire kind OBS reports, in the order above. If OBS offers none of them, `AddWindowCapture` returns an error that lists the input kinds OBS reported. If OBS runs as an X11 application inside a Wayland session, only XWayland windows appear in the list.
 
 ## OBS WebSocket Setup
 
