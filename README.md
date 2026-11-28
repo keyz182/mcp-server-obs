@@ -9,7 +9,25 @@ A .NET 10 MCP (Model Context Protocol) server for controlling OBS Studio. Use it
 
 > ⚠️ **This project is in active development.** APIs and features may change.
 
-> **Platform:** Windows only (OBS WebSocket limitation)
+> **Platform:** Windows and Linux. macOS is not tested, and window capture is not supported there.
+
+## Platform Support
+
+The server talks to OBS through the OBS WebSocket API, which works on every OS that OBS supports. Only window capture depends on the OS. The server asks OBS which OS it runs on after it connects, and uses the matching capture source:
+
+| OBS runs on | Capture source | ListWindows / SetWindowCapture |
+|-------------|----------------|--------------------------------|
+| Windows | Window Capture (`window_capture`) | Supported |
+| Linux, X11 | Window Capture (Xcomposite) (`xcomposite_input`) | Supported |
+| Linux, Wayland | Screen Capture (PipeWire) (`pipewire-window-capture-source`) | Not available. Choose the window in the desktop's screen-sharing dialog on the computer that runs OBS. |
+| macOS | Not supported | Not supported. Add the capture source in OBS manually. |
+
+Linux notes:
+
+- Wayland does not let applications list other windows. `AddWindowCapture` creates the PipeWire source, and the desktop portal asks you to pick a window. If no dialog appears, open the source's properties in OBS and select the window there. Check the window before you start recording.
+- If OBS runs as an X11 application inside a Wayland session (for example with `QT_QPA_PLATFORM=xcb`), OBS offers the Xcomposite source. `ListWindows` then shows only X11 (XWayland) windows, not native Wayland windows.
+- PipeWire capture needs PipeWire and `xdg-desktop-portal` with a backend for your desktop.
+- The server detects the OS that OBS reports, not the OS of the MCP client. This matters when `OBS_HOST` points to another computer.
 
 ## Runtime and MCP Compatibility
 
@@ -29,7 +47,7 @@ Control OBS Studio through AI assistants (GitHub Copilot, Claude, etc.):
 - **Scenes**: List and switch scenes
 - **Sources**: Add window captures, manage visibility
 - **Audio**: Mute/unmute inputs, control volume (desktop audio, mic)
-- **Window Capture**: Programmatically select windows to record
+- **Window Capture**: Programmatically select windows to record (Windows and Linux X11; see [Platform Support](#platform-support))
 - **Media**: Screenshots
 
 ## Installation
@@ -55,7 +73,7 @@ Download from [GitHub Releases](https://github.com/sbroenne/mcp-server-obs/relea
 |----------|-------------|
 | `obs-mcp-server-*.zip` | Requires [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
 
-Extract and add to your MCP client config. For VS Code, use the following `mcp.json` format:
+The zip is a framework-dependent build that runs on Windows and Linux. Extract it and add it to your MCP client config. The examples use a Windows path. On Linux, use the absolute path to the extracted DLL, for example `/home/you/tools/obs-mcp-server/Sbroenne.ObsMcp.McpServer.dll`. For VS Code, use the following `mcp.json` format:
 
 ```json
 {
@@ -96,7 +114,7 @@ Extract and add to your MCP client config. For VS Code, use the following `mcp.j
 **Config file locations:**
 | Client | Path |
 |--------|------|
-| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Claude Desktop (Windows) | `%APPDATA%\Claude\claude_desktop_config.json` |
 | Cursor | `~/.cursor/mcp.json` |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 
@@ -122,8 +140,10 @@ Keep configurations containing passwords private and out of source control.
 
 ## Prerequisites
 
-1. **OBS Studio** - Download from [obsproject.com](https://obsproject.com/)
+1. **OBS Studio** - Download from [obsproject.com](https://obsproject.com/) or install your Linux distribution's package
 2. **OBS WebSocket** - Built into OBS Studio 28.0+
+3. **.NET 10 Runtime** - Only for the standalone zip. The VS Code extension installs it automatically.
+4. **Linux with Wayland only** - PipeWire and `xdg-desktop-portal` for window capture
 
 ### Enable OBS WebSocket
 
@@ -155,7 +175,9 @@ Keep configurations containing passwords private and out of source control.
 2. **Add source**: `obs_source(action: AddWindowCapture, sourceName: "My Capture")`
 3. **List windows**: `obs_source(action: ListWindows, sourceName: "My Capture")`
 4. **Select window**: `obs_source(action: SetWindowCapture, sourceName: "My Capture", windowValue: "...")`
-5. **Record**: `obs_recording(action: Start)` or `obs_recording(action: Start, path: "C:/Videos")`
+5. **Record**: `obs_recording(action: Start)` or `obs_recording(action: Start, path: "C:/Videos")` (Linux: `path: "/home/you/Videos"`)
+
+On Linux with Wayland, skip steps 3 and 4. Pick the window in the screen-sharing dialog instead.
 
 Or just ask your AI assistant: *"Record VS Code in OBS"*
 
@@ -165,7 +187,7 @@ Or just ask your AI assistant: *"Record VS Code in OBS"*
 
 Use the .NET 10 SDK. `global.json` accepts stable .NET 10 SDK updates without switching to a newer major version.
 
-```powershell
+```shell
 # Build
 dotnet build
 
@@ -182,7 +204,7 @@ npm test --prefix vscode-extension
 
 The tests that do not require OBS cover tool schemas, failures, prompts, resources, and actual server processes with current and earlier MCP clients. The OBS integration tests require a running OBS instance and fail if it is unavailable.
 
-Pull requests run the server build, tests, standalone publish, and VS Code packaging on Windows. Dependabot checks NuGet, npm, and GitHub Actions updates weekly.
+Pull requests run the server build, tests, standalone publish, and VS Code packaging on Windows. The server build and the tests that do not need OBS also run on Ubuntu. Dependabot checks NuGet, npm, and GitHub Actions updates weekly.
 
 ### Project Structure
 

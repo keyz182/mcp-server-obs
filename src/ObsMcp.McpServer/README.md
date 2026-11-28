@@ -2,7 +2,7 @@
 
 A .NET 10 MCP (Model Context Protocol) server for controlling OBS Studio. This server can be used standalone with any MCP-compatible client or as part of the VS Code extension.
 
-> **Platform:** Windows only (due to OBS WebSocket and window capture dependencies)
+> **Platform:** Windows and Linux. Window capture on Linux Wayland uses the desktop's screen-sharing dialog, so windows cannot be listed or selected through the server there. macOS is not tested, and window capture is not supported there. See [Window Capture Workflow](#window-capture-workflow).
 
 ## Features
 
@@ -17,21 +17,21 @@ A .NET 10 MCP (Model Context Protocol) server for controlling OBS Studio. This s
 
 ### Prerequisites
 
-- **Windows 10/11**
+- **Windows 10/11 or Linux**
 - [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
 - [OBS Studio](https://obsproject.com/) with WebSocket server enabled
 
 ### Build Commands
 
-```powershell
+```shell
 # Build the project
 dotnet build
 
 # Run the server (stdio transport)
 dotnet run
 
-# Publish for distribution
-dotnet publish -c Release -r win-x64
+# Publish a framework-dependent build that runs on Windows and Linux
+dotnet publish -c Release -o publish
 ```
 
 ## Standalone Usage with MCP Clients
@@ -42,7 +42,7 @@ You can use this MCP server with any MCP-compatible client (Claude Desktop, VS C
 
 | Client | Configuration Path |
 |--------|-------------------|
-| Claude Desktop | `%APPDATA%\Claude\claude_desktop_config.json` |
+| Claude Desktop (Windows) | `%APPDATA%\Claude\claude_desktop_config.json` |
 | VS Code / GitHub Copilot | `.vscode/mcp.json` in your workspace or user settings |
 | Cursor | `~/.cursor/mcp.json` |
 | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
@@ -66,7 +66,7 @@ VS Code supports the `servers` and `inputs` sections below. Claude Desktop, Curs
     {
       "id": "obs-server-path",
       "type": "promptString",
-      "description": "Path to the OBS MCP server executable"
+      "description": "Path to the published OBS MCP server folder"
     },
     {
       "id": "obs-password",
@@ -77,8 +77,8 @@ VS Code supports the `servers` and `inputs` sections below. Claude Desktop, Curs
   ],
   "servers": {
     "obs": {
-      "command": "${input:obs-server-path}/Sbroenne.ObsMcp.McpServer.exe",
-      "args": [],
+      "command": "dotnet",
+      "args": ["${input:obs-server-path}/Sbroenne.ObsMcp.McpServer.dll"],
       "env": {
         "OBS_HOST": "localhost",
         "OBS_PORT": "4455",
@@ -199,6 +199,17 @@ The primary use case is recording specific application windows. Follow these ste
    obs_recording(action: Start)
    ```
 
+The server asks OBS which OS it runs on and picks the capture source to match:
+
+| OBS runs on | Capture source | Steps 3 and 4 |
+|-------------|----------------|---------------|
+| Windows | `window_capture` (window values look like the example above) | Supported |
+| Linux, X11 | `xcomposite_input` (selected through the `capture_window` property) | Supported |
+| Linux, Wayland | `pipewire-window-capture-source` | Not available. The user picks the window in the desktop's screen-sharing dialog on the computer that runs OBS. `ListWindows` returns this instruction, and `SetWindowCapture` returns an error. |
+| macOS | None | `AddWindowCapture` returns an error. |
+
+On Linux, the server picks X11 when OBS offers `xcomposite_input`, and PipeWire otherwise. If OBS runs as an X11 application inside a Wayland session, only XWayland windows appear in the list.
+
 ## OBS WebSocket Setup
 
 1. Open OBS Studio
@@ -213,6 +224,7 @@ The primary use case is recording specific application windows. Follow these ste
 ObsMcp.McpServer/
 ├── Program.cs                 # Entry point, MCP server configuration
 ├── ObsClient.cs               # OBS WebSocket client wrapper
+├── WindowCaptureBackend.cs    # Platform detection and per-OS window capture settings
 ├── Tools/
 │   ├── ObsConnectionTool.cs   # obs_connection tool (Connect, Disconnect, GetStatus, GetStats)
 │   ├── ObsRecordingTool.cs    # obs_recording tool (Start, Stop, Pause, Resume, etc.)

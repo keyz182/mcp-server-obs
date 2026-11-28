@@ -75,7 +75,7 @@ jobs:
         
         | File | Description |
         |------|-------------|
-        | obs-mcp-server-$version.zip | Windows, requires [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
+        | obs-mcp-server-$version.zip | Windows or Linux, requires [.NET 10 Runtime](https://dotnet.microsoft.com/download/dotnet/10.0) |
         
         ### Available Tools (7 resource-based)
         
