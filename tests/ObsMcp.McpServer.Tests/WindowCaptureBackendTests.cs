@@ -65,11 +65,12 @@ public class WindowCaptureBackendTests
         obs.Setup(o => o.SetInputSettings(Source, It.Is<JObject>(s => (string?)s["window"] == "title:class:app.exe"), true));
         using var client = new ObsClient(obs.Object);
 
-        Assert.Equal(7, client.AddWindowCapture(Source, Scene));
+        Assert.Equal(new WindowCaptureCreated(7, false, null), client.AddWindowCapture(Source, Scene));
         client.SetWindowCapture(Source, "title:class:app.exe");
 
         Assert.Same(WindowCaptureBackend.Windows, client.GetWindowCaptureBackend());
         obs.Verify(o => o.GetInputKindList(It.IsAny<bool>()), Times.Never);
+        obs.Verify(o => o.OpenInputPropertiesDialog(It.IsAny<string>()), Times.Never);
     }
 
     [Fact]
@@ -93,12 +94,13 @@ public class WindowCaptureBackendTests
         obs.Setup(o => o.SetInputSettings(Source, It.Is<JObject>(s => (string?)s["capture_window"] == "62914561\r\nTerminal\r\nkitty"), true));
         using var client = new ObsClient(obs.Object);
 
-        Assert.Equal(3, client.AddWindowCapture(Source, Scene));
+        Assert.Equal(new WindowCaptureCreated(3, false, null), client.AddWindowCapture(Source, Scene));
         var window = Assert.Single(client.ListWindows(Source));
         client.SetWindowCapture(Source, window.Value);
 
         Assert.Same(WindowCaptureBackend.LinuxX11, client.GetWindowCaptureBackend());
         obs.Verify(o => o.SetInputSettings(Source, It.IsAny<JObject>(), true), Times.Once);
+        obs.Verify(o => o.OpenInputPropertiesDialog(It.IsAny<string>()), Times.Never);
     }
 
     // Input kinds reported by OBS 33.0.1 on CachyOS with KDE Plasma (Wayland).
@@ -114,10 +116,18 @@ public class WindowCaptureBackendTests
     {
         var obs = CreateMock("cachyos", Obs33WaylandKinds);
         obs.Setup(o => o.CreateInput(Scene, Source, "pipewire-screen-capture-source", It.IsAny<JObject>(), true)).Returns(5);
+        obs.Setup(o => o.OpenInputPropertiesDialog(Source));
         using var client = new ObsClient(obs.Object);
 
-        Assert.Equal(5, client.AddWindowCapture(Source, Scene));
+        var created = client.AddWindowCapture(Source, Scene);
         var backend = client.GetWindowCaptureBackend();
+
+        Assert.Equal(5, created.SceneItemId);
+        Assert.True(created.PropertiesDialogOpened);
+        Assert.Equal(WindowCaptureBackend.WaylandDialogOpenedNotice("pipewire-screen-capture-source"), created.Notice);
+        Assert.Contains("OBS has opened the properties dialog", created.Notice);
+        Assert.Contains("If no dialog appears", created.Notice);
+        obs.Verify(o => o.OpenInputPropertiesDialog(Source), Times.Once);
         var listError = Assert.Throws<NotSupportedException>(() => client.ListWindows(Source));
         var setError = Assert.Throws<NotSupportedException>(() => client.SetWindowCapture(Source, "anything"));
 
@@ -137,13 +147,30 @@ public class WindowCaptureBackendTests
     {
         var obs = CreateMock("arch", "pipewire-screen-capture-source", "pipewire-window-capture-source");
         obs.Setup(o => o.CreateInput(Scene, Source, "pipewire-window-capture-source", It.IsAny<JObject>(), true)).Returns(6);
+        obs.Setup(o => o.OpenInputPropertiesDialog(Source));
         using var client = new ObsClient(obs.Object);
 
-        Assert.Equal(6, client.AddWindowCapture(Source, Scene));
+        Assert.Equal(6, client.AddWindowCapture(Source, Scene).SceneItemId);
 
         var backend = client.GetWindowCaptureBackend();
         Assert.Equal("pipewire-window-capture-source", backend.InputKind);
         Assert.DoesNotContain("whole screen", backend.Notice);
+    }
+
+    [Fact]
+    public void LinuxWayland_DialogFailureStillCreatesSourceWithFallbackNotice()
+    {
+        var obs = CreateMock("cachyos", Obs33WaylandKinds);
+        obs.Setup(o => o.CreateInput(Scene, Source, "pipewire-screen-capture-source", It.IsAny<JObject>(), true)).Returns(9);
+        obs.Setup(o => o.OpenInputPropertiesDialog(Source)).Throws(new InvalidOperationException("no UI"));
+        using var client = new ObsClient(obs.Object);
+
+        var created = client.AddWindowCapture(Source, Scene);
+
+        Assert.Equal(9, created.SceneItemId);
+        Assert.False(created.PropertiesDialogOpened);
+        Assert.Equal(WindowCaptureBackend.WaylandNotice("pipewire-screen-capture-source"), created.Notice);
+        obs.Verify(o => o.OpenInputPropertiesDialog(Source), Times.Once);
     }
 
     [Fact]

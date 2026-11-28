@@ -24,7 +24,7 @@ The server talks to OBS through the OBS WebSocket API, which works on every OS t
 
 Linux notes:
 
-- Wayland does not let applications list other windows. `AddWindowCapture` creates a PipeWire source, and the desktop portal asks you to pick what to capture. Some OBS builds, for example OBS 33.0.1 on KDE Plasma, offer only Screen Capture (PipeWire) (`pipewire-screen-capture-source`); its dialog lets you pick a window or a whole screen. The server uses `pipewire-window-capture-source` instead when OBS offers it. If no dialog appears, open the source's properties in OBS and make the selection there. Check the window before you start recording.
+- Wayland does not let applications list other windows. `AddWindowCapture` creates a PipeWire source and asks OBS to open the source's properties dialog. OBS starts the desktop's screen-sharing request from that dialog (creating the source alone does not), and you pick what to capture there. Some OBS builds, for example OBS 33.0.1 on KDE Plasma, offer only Screen Capture (PipeWire) (`pipewire-screen-capture-source`); its dialog lets you pick a window or a whole screen. The server uses `pipewire-window-capture-source` instead when OBS offers it. If no dialog appears, open the source's properties in OBS and make the selection there. Check the window before you start recording.
 - If OBS runs as an X11 application inside a Wayland session (for example with `QT_QPA_PLATFORM=xcb`), OBS offers the Xcomposite source. `ListWindows` then shows only X11 (XWayland) windows, not native Wayland windows.
 - PipeWire capture needs PipeWire and `xdg-desktop-portal` with a backend for your desktop.
 - The server detects the OS that OBS reports, not the OS of the MCP client. This matters when `OBS_HOST` points to another computer.

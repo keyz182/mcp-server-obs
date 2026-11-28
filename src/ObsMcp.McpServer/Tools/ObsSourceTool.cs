@@ -44,7 +44,7 @@ public static partial class ObsSourceTool
     /// 4. Use obs_recording with action=Start to begin recording
     ///
     /// PLATFORMS: Windows and Linux X11 support the full workflow. On Linux Wayland, AddWindowCapture creates a
-    /// PipeWire source and the user picks the window in the desktop's screen-sharing dialog; skip steps 2 and 3.
+    /// PipeWire source and opens its properties dialog in OBS, where the user picks the window; skip steps 2 and 3.
     /// Window capture is not supported on macOS.
     /// </summary>
     /// <param name="action">Action to perform: AddWindowCapture, ListWindows, SetWindowCapture, Remove, SetEnabled</param>
@@ -86,11 +86,11 @@ public static partial class ObsSourceTool
         }
 
         var client = ObsConnectionTool.GetClient();
-        client.AddWindowCapture(sourceName, sceneName);
-        var backend = client.GetWindowCaptureBackend();
-        if (!backend.SupportsWindowSelection)
+        var created = client.AddWindowCapture(sourceName, sceneName);
+        if (created.Notice != null)
         {
-            return $"Added window capture source '{sourceName}' ({backend.InputKind}). {backend.Notice}";
+            var backend = client.GetWindowCaptureBackend();
+            return $"Added window capture source '{sourceName}' ({backend.InputKind}). {created.Notice}";
         }
         return $"Added window capture source '{sourceName}'. NEXT STEP: Use obs_source with action=ListWindows and sourceName='{sourceName}' to see available windows, then use action=SetWindowCapture to select a window.";
     }

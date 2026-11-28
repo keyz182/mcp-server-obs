@@ -230,7 +230,7 @@ public class ObsClient : IDisposable
         }).ToList();
     }
 
-    public int AddWindowCapture(string sourceName, string? sceneName = null)
+    public WindowCaptureCreated AddWindowCapture(string sourceName, string? sceneName = null)
     {
         var backend = GetWindowCaptureBackend();
         if (backend.InputKind is null)
@@ -241,7 +241,32 @@ public class ObsClient : IDisposable
         var scene = sceneName ?? GetCurrentScene();
         var inputSettings = new JObject();
 
-        return _obs.CreateInput(scene, sourceName, backend.InputKind, inputSettings, true);
+        var sceneItemId = _obs.CreateInput(scene, sourceName, backend.InputKind, inputSettings, true);
+        if (backend.SupportsWindowSelection)
+        {
+            return new WindowCaptureCreated(sceneItemId, false, null);
+        }
+
+        // Wayland: OBS starts the screen-sharing portal request from the source's properties dialog.
+        var dialogOpened = TryOpenPropertiesDialog(sourceName);
+        var notice = dialogOpened
+            ? WindowCaptureBackend.WaylandDialogOpenedNotice(backend.InputKind)
+            : backend.Notice;
+        return new WindowCaptureCreated(sceneItemId, dialogOpened, notice);
+    }
+
+    private bool TryOpenPropertiesDialog(string inputName)
+    {
+        try
+        {
+            _obs.OpenInputPropertiesDialog(inputName);
+            return true;
+        }
+        catch (Exception)
+        {
+            // The source exists; the fallback notice tells the user to open its properties manually.
+            return false;
+        }
     }
 
     public List<ObsWindowInfo> ListWindows(string sourceName)
@@ -531,6 +556,12 @@ public class ObsSourceInfo
     public int SceneItemId { get; init; }
     public bool IsEnabled { get; init; }
 }
+
+/// <summary>Result of creating a window capture source.</summary>
+/// <param name="SceneItemId">Scene item ID that OBS returned.</param>
+/// <param name="PropertiesDialogOpened">True when OBS opened the source's properties dialog (Wayland only).</param>
+/// <param name="Notice">Instructions for the user when the window cannot be selected through the API, else null.</param>
+public sealed record WindowCaptureCreated(int SceneItemId, bool PropertiesDialogOpened, string? Notice);
 
 public class ObsWindowInfo
 {

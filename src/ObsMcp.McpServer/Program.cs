@@ -116,9 +116,9 @@ public static class Program
             ### Platform Notes
 
             - Windows and Linux (X11): the full workflow above works.
-            - Linux (Wayland): AddWindowCapture creates a PipeWire source. Wayland does not allow window listing,
-              so skip steps 3 and 4. Ask the user to pick the window in the screen-sharing dialog on the computer
-              that runs OBS, and confirm before recording.
+            - Linux (Wayland): AddWindowCapture creates a PipeWire source and opens its properties dialog in OBS.
+              Wayland does not allow window listing, so skip steps 3 and 4. Ask the user to pick the window in that
+              dialog on the computer that runs OBS, and confirm before recording.
             - macOS: window capture is not supported by this server.
 
             ### Example Workflow

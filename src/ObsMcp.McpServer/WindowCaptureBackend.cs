@@ -86,6 +86,22 @@ public sealed record WindowCaptureBackend(string Name, string? InputKind, string
             "you start recording.";
     }
 
+    /// <summary>
+    /// Message for a new Wayland capture source after OBS opened its properties dialog.
+    /// OBS starts the desktop portal request from that dialog, not when the input is created.
+    /// </summary>
+    public static string WaylandDialogOpenedNotice(string inputKind)
+    {
+        var choice = inputKind == PipeWireScreenKind ? "window (or a whole screen)" : "window";
+        return
+            $"OBS has opened the properties dialog for the new PipeWire capture source '{inputKind}' on the " +
+            $"computer that runs OBS. Ask the user to pick the {choice} there, in the desktop's screen-sharing " +
+            "dialog (xdg-desktop-portal), and to confirm the selection. Wayland does not let OBS list windows, so " +
+            "ListWindows and SetWindowCapture are not available. If no dialog appears, the user can open the " +
+            "source's properties in OBS and make the selection there. Confirm with the user that the right window " +
+            "is selected before you start recording.";
+    }
+
     public static string NoLinuxBackendNotice(IReadOnlyCollection<string> reportedKinds)
     {
         var reported = reportedKinds.Count == 0 ? "(none)" : string.Join(", ", reportedKinds);
