@@ -112,7 +112,15 @@ public static class Program
             5. **Start recording** (audio muted by default):
                - Use `obs_recording(action: Start)` to begin capturing (audio muted)
                - Use `obs_recording(action: Start, muteAudio: false)` to include audio
-            
+
+            ### Platform Notes
+
+            - Windows and Linux (X11): the full workflow above works.
+            - Linux (Wayland): AddWindowCapture creates a PipeWire source. Wayland does not allow window listing,
+              so skip steps 3 and 4. Ask the user to pick the window in the screen-sharing dialog on the computer
+              that runs OBS, and confirm before recording.
+            - macOS: window capture is not supported by this server.
+
             ### Example Workflow
             
             ```

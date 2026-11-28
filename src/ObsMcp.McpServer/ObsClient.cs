@@ -10,6 +10,8 @@ public class ObsClient : IDisposable
 {
     private readonly IOBSWebsocket _obs;
     private bool _disposed;
+    private ObsPlatform? _platform;
+    private WindowCaptureBackend? _windowCaptureBackend;
 
     public ObsClient() : this(new OBSWebsocket())
     {
@@ -23,8 +25,18 @@ public class ObsClient : IDisposable
 
     public bool IsConnected => _obs.IsConnected;
 
+    /// <summary>Platform OBS reported after connecting. Unknown until detection succeeds.</summary>
+    public ObsPlatform Platform => _platform ?? ObsPlatform.Unknown;
+
+    /// <summary>Human-readable OS description OBS reported (for example "Ubuntu 24.04 LTS").</summary>
+    public string PlatformDescription { get; private set; } = string.Empty;
+
     public void Connect(string host, int port, string? password)
     {
+        _platform = null;
+        _windowCaptureBackend = null;
+        PlatformDescription = string.Empty;
+
         var url = $"ws://{host}:{port}";
         var connected = new TaskCompletionSource<string?>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -62,6 +74,73 @@ public class ObsClient : IDisposable
             _obs.Connected -= connectedHandler;
             _obs.Disconnected -= disconnectedHandler;
         }
+
+        try
+        {
+            DetectPlatform();
+        }
+        catch (Exception)
+        {
+            // The connection itself succeeded. GetWindowCaptureBackend retries detection
+            // and reports the error to the caller if it still fails.
+        }
+    }
+
+    /// <summary>
+    /// Reads the platform from the OBS GetVersion response and stores it.
+    /// </summary>
+    public ObsPlatform DetectPlatform()
+    {
+        var version = _obs.GetVersion();
+        PlatformDescription = version.PlatformDescription ?? string.Empty;
+        _platform = ObsPlatformParser.Parse(version.Platform);
+        _windowCaptureBackend = null;
+        return _platform.Value;
+    }
+
+    /// <summary>
+    /// Returns the window capture backend for the platform OBS runs on.
+    /// On Linux, the available input kinds decide between X11 and Wayland (PipeWire).
+    /// </summary>
+    public WindowCaptureBackend GetWindowCaptureBackend()
+    {
+        if (_windowCaptureBackend != null)
+        {
+            return _windowCaptureBackend;
+        }
+
+        var platform = _platform ?? DetectPlatform();
+        _windowCaptureBackend = platform switch
+        {
+            ObsPlatform.Windows => WindowCaptureBackend.Windows,
+            ObsPlatform.MacOS => WindowCaptureBackend.Unsupported(WindowCaptureBackend.MacOSNotice),
+            ObsPlatform.Linux => ResolveLinuxBackend(),
+            _ => WindowCaptureBackend.Unsupported(WindowCaptureBackend.UnknownPlatformNotice)
+        };
+        return _windowCaptureBackend;
+    }
+
+    private WindowCaptureBackend ResolveLinuxBackend()
+    {
+        // OBS registers xcomposite_input only when it runs on X11, and the PipeWire
+        // window source only when the screencast portal is available. X11 wins when both exist.
+        var kinds = _obs.GetInputKindList(true);
+        if (kinds.Contains(WindowCaptureBackend.LinuxX11.InputKind!))
+        {
+            return WindowCaptureBackend.LinuxX11;
+        }
+        if (kinds.Contains(WindowCaptureBackend.LinuxWayland.InputKind!))
+        {
+            return WindowCaptureBackend.LinuxWayland;
+        }
+        return WindowCaptureBackend.Unsupported(WindowCaptureBackend.NoLinuxBackendNotice);
+    }
+
+    private string RequireWindowProperty()
+    {
+        var backend = GetWindowCaptureBackend();
+        return backend.WindowPropertyName
+            ?? throw new NotSupportedException(backend.Notice ?? WindowCaptureBackend.UnknownPlatformNotice);
     }
 
     public void Disconnect()
@@ -151,14 +230,21 @@ public class ObsClient : IDisposable
 
     public int AddWindowCapture(string sourceName, string? sceneName = null)
     {
+        var backend = GetWindowCaptureBackend();
+        if (backend.InputKind is null)
+        {
+            throw new InvalidOperationException(backend.Notice ?? WindowCaptureBackend.UnknownPlatformNotice);
+        }
+
         var scene = sceneName ?? GetCurrentScene();
         var inputSettings = new JObject();
 
-        return _obs.CreateInput(scene, sourceName, "window_capture", inputSettings, true);
+        return _obs.CreateInput(scene, sourceName, backend.InputKind, inputSettings, true);
     }
 
     public List<ObsWindowInfo> ListWindows(string sourceName)
     {
+        var windowProperty = RequireWindowProperty();
         var windows = new List<ObsWindowInfo>();
 
         try
@@ -168,7 +254,7 @@ public class ObsClient : IDisposable
             var requestData = new JObject
             {
                 ["inputName"] = sourceName,
-                ["propertyName"] = "window"
+                ["propertyName"] = windowProperty
             };
 
             var response = _obs.SendRequest("GetInputPropertiesListPropertyItems", requestData);
@@ -205,7 +291,7 @@ public class ObsClient : IDisposable
             // If raw request fails, try the library method as fallback
             try
             {
-                var properties = _obs.GetInputPropertiesListPropertyItems(sourceName, "window");
+                var properties = _obs.GetInputPropertiesListPropertyItems(sourceName, windowProperty);
 
                 foreach (var prop in properties)
                 {
@@ -241,7 +327,7 @@ public class ObsClient : IDisposable
     {
         var settings = new JObject
         {
-            ["window"] = windowValue
+            [RequireWindowProperty()] = windowValue
         };
         _obs.SetInputSettings(sourceName, settings);
     }

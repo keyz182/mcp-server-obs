@@ -42,6 +42,10 @@ public static partial class ObsSourceTool
     /// 2. ListWindows: See available windows (ask user which one to record)
     /// 3. SetWindowCapture: Select the window using the value from ListWindows
     /// 4. Use obs_recording with action=Start to begin recording
+    ///
+    /// PLATFORMS: Windows and Linux X11 support the full workflow. On Linux Wayland, AddWindowCapture creates a
+    /// PipeWire source and the user picks the window in the desktop's screen-sharing dialog; skip steps 2 and 3.
+    /// Window capture is not supported on macOS.
     /// </summary>
     /// <param name="action">Action to perform: AddWindowCapture, ListWindows, SetWindowCapture, Remove, SetEnabled</param>
     /// <param name="sourceName">Name of the source (required for most actions)</param>
@@ -83,6 +87,11 @@ public static partial class ObsSourceTool
 
         var client = ObsConnectionTool.GetClient();
         client.AddWindowCapture(sourceName, sceneName);
+        var backend = client.GetWindowCaptureBackend();
+        if (!backend.SupportsWindowSelection)
+        {
+            return $"Added window capture source '{sourceName}' ({backend.InputKind}). {backend.Notice}";
+        }
         return $"Added window capture source '{sourceName}'. NEXT STEP: Use obs_source with action=ListWindows and sourceName='{sourceName}' to see available windows, then use action=SetWindowCapture to select a window.";
     }
 
@@ -94,6 +103,13 @@ public static partial class ObsSourceTool
         }
 
         var client = ObsConnectionTool.GetClient();
+        var backend = client.GetWindowCaptureBackend();
+        if (!backend.SupportsWindowSelection)
+        {
+            // Wayland: selection happens in the portal dialog, so this is information, not a failure.
+            return backend.CanCreateSource ? backend.Notice! : $"Error: {backend.Notice}";
+        }
+
         var windows = client.ListWindows(sourceName);
 
         if (windows.Count == 0)
@@ -123,6 +139,13 @@ public static partial class ObsSourceTool
         }
 
         var client = ObsConnectionTool.GetClient();
+        var backend = client.GetWindowCaptureBackend();
+        if (!backend.SupportsWindowSelection)
+        {
+            // The window was not selected, so report an error rather than imply the source is ready.
+            return $"Error: {backend.Notice}";
+        }
+
         client.SetWindowCapture(sourceName, windowValue);
         return $"Window capture source '{sourceName}' is now configured to capture: {windowValue}. You can now start recording with obs_recording action=Start.";
     }
