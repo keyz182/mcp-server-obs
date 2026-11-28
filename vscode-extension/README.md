@@ -11,7 +11,7 @@ Control OBS Studio recordings, streaming, and scenes directly from VS Code using
 
 ## Requirements
 
-- Windows or Linux (on Linux with Wayland, you choose the window in the desktop's screen-sharing dialog instead of through the assistant)
+- Windows or Linux (on Linux with Wayland, you choose the window yourself: click **Select ScreenCast** in the capture source's properties dialog in OBS)
 - [OBS Studio](https://obsproject.com/) with WebSocket server enabled
 - VS Code 1.110.0 or later
 - GitHub Copilot (or other MCP-compatible AI assistant)

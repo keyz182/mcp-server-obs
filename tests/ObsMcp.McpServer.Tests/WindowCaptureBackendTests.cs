@@ -125,8 +125,9 @@ public class WindowCaptureBackendTests
         Assert.Equal(5, created.SceneItemId);
         Assert.True(created.PropertiesDialogOpened);
         Assert.Equal(WindowCaptureBackend.WaylandDialogOpenedNotice("pipewire-screen-capture-source"), created.Notice);
-        Assert.Contains("OBS has opened the properties dialog", created.Notice);
-        Assert.Contains("If no dialog appears", created.Notice);
+        Assert.Contains("opened its properties dialog", created.Notice);
+        Assert.Contains("click \"Select ScreenCast\"", created.Notice);
+        Assert.Contains("does not appear by itself", created.Notice);
         obs.Verify(o => o.OpenInputPropertiesDialog(Source), Times.Once);
         var listError = Assert.Throws<NotSupportedException>(() => client.ListWindows(Source));
         var setError = Assert.Throws<NotSupportedException>(() => client.SetWindowCapture(Source, "anything"));

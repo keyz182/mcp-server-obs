@@ -74,32 +74,41 @@ public sealed record WindowCaptureBackend(string Name, string? InputKind, string
     public static WindowCaptureBackend LinuxWayland(string inputKind) =>
         new("Linux (Wayland/PipeWire)", inputKind, null, WaylandNotice(inputKind));
 
+    // Known limitation on Wayland: for a PipeWire source created over obs-websocket, OBS does not show the
+    // screen-sharing picker by itself. The user opens it from the source's properties dialog.
+    private static string PickerChoice(string inputKind) =>
+        inputKind == PipeWireScreenKind ? "window (or a whole screen)" : "window";
+
+    private static string PickerButton(string inputKind) =>
+        inputKind == PipeWireScreenKind ? "\"Select ScreenCast\"" : "the source's select button";
+
+    /// <summary>
+    /// Message when the Wayland source exists but OBS did not open its properties dialog,
+    /// and for ListWindows/SetWindowCapture on Wayland.
+    /// </summary>
     public static string WaylandNotice(string inputKind)
     {
-        var choice = inputKind == PipeWireScreenKind ? "window (or a whole screen)" : "window";
         return
             $"OBS is running on Linux with Wayland and uses the PipeWire capture source '{inputKind}'. Wayland " +
-            "does not let OBS list windows, so ListWindows and SetWindowCapture are not available. The user picks " +
-            $"the {choice} in the desktop's screen-sharing dialog (xdg-desktop-portal) on the computer that runs " +
-            "OBS. Ask the user to pick it there. If no dialog appears, the user can open the source's properties " +
-            "in OBS and make the selection there. Confirm with the user that the right window is selected before " +
-            "you start recording.";
+            "does not let OBS list windows, so ListWindows and SetWindowCapture are not available. Known " +
+            "limitation: the screen-sharing picker does not appear by itself for sources created through this " +
+            "server. Ask the user to open the source's properties in OBS on the computer that runs OBS, click " +
+            $"{PickerButton(inputKind)}, and choose the {PickerChoice(inputKind)} in the screen-sharing dialog. " +
+            "Confirm with the user that the right window is selected before you start recording.";
     }
 
     /// <summary>
     /// Message for a new Wayland capture source after OBS opened its properties dialog.
-    /// OBS starts the desktop portal request from that dialog, not when the input is created.
     /// </summary>
     public static string WaylandDialogOpenedNotice(string inputKind)
     {
-        var choice = inputKind == PipeWireScreenKind ? "window (or a whole screen)" : "window";
         return
-            $"OBS has opened the properties dialog for the new PipeWire capture source '{inputKind}' on the " +
-            $"computer that runs OBS. Ask the user to pick the {choice} there, in the desktop's screen-sharing " +
-            "dialog (xdg-desktop-portal), and to confirm the selection. Wayland does not let OBS list windows, so " +
-            "ListWindows and SetWindowCapture are not available. If no dialog appears, the user can open the " +
-            "source's properties in OBS and make the selection there. Confirm with the user that the right window " +
-            "is selected before you start recording.";
+            $"OBS created the PipeWire capture source '{inputKind}' and opened its properties dialog on the " +
+            "computer that runs OBS. Known limitation on Wayland: the screen-sharing picker does not appear by " +
+            $"itself for sources created this way. Ask the user to click {PickerButton(inputKind)} in that " +
+            $"properties dialog and choose the {PickerChoice(inputKind)} in the screen-sharing dialog. Wayland " +
+            "does not let OBS list windows, so ListWindows and SetWindowCapture are not available. Confirm with " +
+            "the user that the right window is selected before you start recording.";
     }
 
     public static string NoLinuxBackendNotice(IReadOnlyCollection<string> reportedKinds)

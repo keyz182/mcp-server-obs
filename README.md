@@ -19,12 +19,13 @@ The server talks to OBS through the OBS WebSocket API, which works on every OS t
 |-------------|----------------|--------------------------------|
 | Windows | Window Capture (`window_capture`) | Supported |
 | Linux, X11 | Window Capture (Xcomposite) (`xcomposite_input`) | Supported |
-| Linux, Wayland | Screen Capture (PipeWire) (`pipewire-screen-capture-source`), or `pipewire-window-capture-source` when OBS offers it | Not available. Choose the window in the desktop's screen-sharing dialog on the computer that runs OBS. |
+| Linux, Wayland | Screen Capture (PipeWire) (`pipewire-screen-capture-source`), or `pipewire-window-capture-source` when OBS offers it | Not available. Click **Select ScreenCast** in the source's properties dialog in OBS and choose the window there (see below). |
 | macOS | Not supported | Not supported. Add the capture source in OBS manually. |
 
 Linux notes:
 
-- Wayland does not let applications list other windows. `AddWindowCapture` creates a PipeWire source and asks OBS to open the source's properties dialog. OBS starts the desktop's screen-sharing request from that dialog (creating the source alone does not), and you pick what to capture there. Some OBS builds, for example OBS 33.0.1 on KDE Plasma, offer only Screen Capture (PipeWire) (`pipewire-screen-capture-source`); its dialog lets you pick a window or a whole screen. The server uses `pipewire-window-capture-source` instead when OBS offers it. If no dialog appears, open the source's properties in OBS and make the selection there. Check the window before you start recording.
+- Wayland does not let applications list other windows. `AddWindowCapture` creates a PipeWire source and opens its properties dialog in OBS. Some OBS builds, for example OBS 33.0.1 on KDE Plasma, offer only Screen Capture (PipeWire) (`pipewire-screen-capture-source`), which can capture a window or a whole screen. The server uses `pipewire-window-capture-source` instead when OBS offers it.
+- **Known limitation on Wayland:** the screen-sharing picker does not appear by itself for a source created through the server. Click **Select ScreenCast** in the source's properties dialog, then choose the window in the picker. If the properties dialog is not open, open the source's properties in OBS first. Check the window before you start recording.
 - If OBS runs as an X11 application inside a Wayland session (for example with `QT_QPA_PLATFORM=xcb`), OBS offers the Xcomposite source. `ListWindows` then shows only X11 (XWayland) windows, not native Wayland windows.
 - PipeWire capture needs PipeWire and `xdg-desktop-portal` with a backend for your desktop.
 - The server detects the OS that OBS reports, not the OS of the MCP client. This matters when `OBS_HOST` points to another computer.
@@ -177,7 +178,7 @@ Keep configurations containing passwords private and out of source control.
 4. **Select window**: `obs_source(action: SetWindowCapture, sourceName: "My Capture", windowValue: "...")`
 5. **Record**: `obs_recording(action: Start)` or `obs_recording(action: Start, path: "C:/Videos")` (Linux: `path: "/home/you/Videos"`)
 
-On Linux with Wayland, skip steps 3 and 4. Pick the window in the screen-sharing dialog instead.
+On Linux with Wayland, skip steps 3 and 4. Click **Select ScreenCast** in the source's properties dialog in OBS and pick the window instead.
 
 Or just ask your AI assistant: *"Record VS Code in OBS"*
 

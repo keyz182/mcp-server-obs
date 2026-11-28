@@ -44,7 +44,8 @@ public static partial class ObsSourceTool
     /// 4. Use obs_recording with action=Start to begin recording
     ///
     /// PLATFORMS: Windows and Linux X11 support the full workflow. On Linux Wayland, AddWindowCapture creates a
-    /// PipeWire source and opens its properties dialog in OBS, where the user picks the window; skip steps 2 and 3.
+    /// PipeWire source and opens its properties dialog in OBS; the user clicks "Select ScreenCast" there to pick the
+    /// window, because the picker does not appear by itself. Skip steps 2 and 3.
     /// Window capture is not supported on macOS.
     /// </summary>
     /// <param name="action">Action to perform: AddWindowCapture, ListWindows, SetWindowCapture, Remove, SetEnabled</param>
